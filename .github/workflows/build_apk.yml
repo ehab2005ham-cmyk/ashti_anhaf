@@ -1,56 +1,72 @@
 name: Build Android APK
-
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
-
+    branches: [ main, rebuild-v2 ]
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.32.0'
           channel: stable
           cache: true
-
-      - name: Generate Android platform files when missing
+      - name: Generate Android platform if needed
         run: |
-          if [ ! -d android ]; then
-            flutter create --platforms=android .
-          fi
-
-      - name: Install Android SDK packages
+          if [ ! -d android ]; then flutter create --platforms=android --org com.ashtianhaf .; fi
+      - name: Configure Health Connect Android permissions
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
-
-      - name: Get Flutter dependencies
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          s = manifest.read_text()
+          permissions = """
+              <uses-permission android:name="android.permission.health.READ_STEPS" />
+              <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+              <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+              <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+          """
+          if "android.permission.health.READ_STEPS" not in s:
+              s = s.replace("<application", permissions + "\n    <application", 1)
+          if "<queries>" not in s:
+              s = s.replace("<application", """<queries>
+                  <package android:name="com.google.android.apps.healthdata" />
+              </queries>
+              <application""", 1)
+          if "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" not in s:
+              s = s.replace("</activity>", """<intent-filter>
+                          <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                      </intent-filter>
+                  </activity>""", 1)
+          manifest.write_text(s)
+          for p in Path("android/app/src/main").rglob("MainActivity.kt"):
+              p.write_text("""package com.ashtianhaf.ashti_anhaf
+          import io.flutter.embedding.android.FlutterFragmentActivity
+          class MainActivity : FlutterFragmentActivity()
+          """)
+          for p in Path("android/app/src/main").rglob("MainActivity.java"):
+              p.write_text("""package com.ashtianhaf.ashti_anhaf;
+          import io.flutter.embedding.android.FlutterFragmentActivity;
+          public class MainActivity extends FlutterFragmentActivity {}
+          """)
+          PY
+      - name: Install Flutter dependencies
         run: flutter pub get
-
-      - name: Analyze Flutter
+      - name: Analyze
         run: flutter analyze --no-fatal-infos
-
       - name: Build release APK
-        run: flutter build apk --release --no-shrink
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
         with:
-          name: ashti-anhaf-apk
+          name: ashti-anhaf-v2-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
