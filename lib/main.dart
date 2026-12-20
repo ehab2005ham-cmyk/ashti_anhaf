@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health/health.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
@@ -41,6 +44,7 @@ class AppHome extends StatefulWidget {
 
 class _AppHomeState extends State<AppHome> {
   late final WebViewController _controller;
+  final Health _health = Health();
   bool _loading = true;
   String? _error;
 
@@ -50,6 +54,14 @@ class _AppHomeState extends State<AppHome> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF3F7F5))
+      ..addJavaScriptChannel(
+        'HealthConnect',
+        onMessageReceived: (message) async {
+          if (message.message == 'sync') {
+            await _syncHealthData();
+          }
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
@@ -77,6 +89,60 @@ class _AppHomeState extends State<AppHome> {
           _error = 'تعذر تحميل واجهة التطبيق: $error';
         });
       });
+  }
+
+  Future<void> _sendHealthResult(Map<String, dynamic> result) async {
+    await _controller.runJavaScript(
+      'window.onHealthConnectResult && window.onHealthConnectResult(${jsonEncode(result)});',
+    );
+  }
+
+  Future<void> _syncHealthData() async {
+    try {
+      await _health.configure();
+      const types = [HealthDataType.STEPS, HealthDataType.WEIGHT];
+      const permissions = [HealthDataAccess.READ, HealthDataAccess.READ];
+      final granted = await _health.requestAuthorization(
+        types,
+        permissions: permissions,
+      );
+      if (!granted) {
+        await _sendHealthResult({
+          'ok': false,
+          'message': 'لم يتم منح صلاحية قراءة البيانات. يمكنك المحاولة مرة أخرى من إعدادات الصحة.',
+        });
+        return;
+      }
+
+      final now = DateTime.now();
+      final midnight = DateTime(now.year, now.month, now.day);
+      final steps = await _health.getTotalStepsInInterval(midnight, now);
+      final weightPoints = await _health.getHealthDataFromTypes(
+        types: const [HealthDataType.WEIGHT],
+        startTime: now.subtract(const Duration(days: 30)),
+        endTime: now,
+      );
+      weightPoints.sort((a, b) => b.dateTo.compareTo(a.dateTo));
+      double? latestWeight;
+      if (weightPoints.isNotEmpty) {
+        final value = weightPoints.first.value;
+        if (value is NumericHealthValue) {
+          latestWeight = value.numeric.toDouble();
+        }
+      }
+
+      await _sendHealthResult({
+        'ok': true,
+        'steps': steps,
+        'weight': latestWeight,
+        'message': 'تمت مزامنة البيانات الصحية بنجاح.',
+      });
+    } catch (error) {
+      await _sendHealthResult({
+        'ok': false,
+        'message': 'تعذرت المزامنة. تأكد من تثبيت Health Connect وتحديثه، ثم حاول مجدداً. ($error)',
+      });
+    }
   }
 
   @override
