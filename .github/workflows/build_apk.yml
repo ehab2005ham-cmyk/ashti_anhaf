@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -8,40 +9,90 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.32.0'
-          channel: 'stable'
+          channel: stable
+
       - name: Ensure Android project exists
         run: |
           if [ ! -d android ]; then
             flutter create --platforms=android .
           fi
-      - name: Upgrade AGP and Gradle wrapper
+
+      - name: Upgrade Android Gradle Plugin
         run: |
-          if [ -f android/settings.gradle.kts ]; then
-            sed -i 's/com.android.application" version "[^"]*"/com.android.application" version "8.9.1"/g' android/settings.gradle.kts
-          fi
-          if [ -f android/settings.gradle ]; then
-            sed -i "s/com.android.application' version '[^']*'/com.android.application' version '8.9.1'/g" android/settings.gradle
-          fi
-          if [ -f android/gradle/wrapper/gradle-wrapper.properties ]; then
-            sed -i 's/gradle-[0-9.]*-/gradle-8.11.1-/g' android/gradle/wrapper/gradle-wrapper.properties
-          fi
-      - name: Install Android SDK components
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          files = [
+              Path("android/settings.gradle"),
+              Path("android/settings.gradle.kts"),
+          ]
+
+          found = False
+
+          for file in files:
+              if not file.exists():
+                  continue
+
+              content = file.read_text()
+
+              pattern = r'(com\.android\.application["\']?\)?\s+version\s+["\'])[^"\']+(["\'])'
+
+              updated, count = re.subn(
+                  pattern,
+                  r'\g<1>8.10.1\g<2>',
+                  content
+              )
+
+              if count:
+                  file.write_text(updated)
+                  found = True
+                  print(f"Updated {file}")
+
+          if not found:
+              raise SystemExit(
+                  "ERROR: Android Gradle Plugin declaration not found!"
+              )
+          PY
+
+      - name: Upgrade Gradle Wrapper
+        run: |
+          sed -i 's/gradle-[0-9.]*-/gradle-8.11.1-/g' \
+            android/gradle/wrapper/gradle-wrapper.properties
+
+          cat android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install Android SDK
         run: |
           yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" || true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter build apk --release --no-shrink
-      - uses: actions/upload-artifact@v4
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Get Flutter Dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter
+        run: flutter analyze
+
+      - name: Build Release APK
+        run: flutter build apk --release --no-shrink
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: ashti-anhaf-apk
           path: build/app/outputs/flutter-apk/app-release.apk
