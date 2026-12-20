@@ -5,10 +5,12 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,70 +26,26 @@ jobs:
         with:
           flutter-version: '3.32.0'
           channel: stable
+          cache: true
 
-      - name: Ensure Android project exists
+      - name: Generate Android platform files when missing
         run: |
           if [ ! -d android ]; then
             flutter create --platforms=android .
           fi
 
-      - name: Upgrade Android Gradle Plugin
+      - name: Install Android SDK packages
         run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 
-          files = [
-              Path("android/settings.gradle"),
-              Path("android/settings.gradle.kts"),
-          ]
-
-          found = False
-
-          for file in files:
-              if not file.exists():
-                  continue
-
-              content = file.read_text()
-
-              pattern = r'(com\.android\.application["\']?\)?\s+version\s+["\'])[^"\']+(["\'])'
-
-              updated, count = re.subn(
-                  pattern,
-                  r'\g<1>8.10.1\g<2>',
-                  content
-              )
-
-              if count:
-                  file.write_text(updated)
-                  found = True
-                  print(f"Updated {file}")
-
-          if not found:
-              raise SystemExit(
-                  "ERROR: Android Gradle Plugin declaration not found!"
-              )
-          PY
-
-      - name: Upgrade Gradle Wrapper
-        run: |
-          sed -i 's/gradle-[0-9.]*-/gradle-8.11.1-/g' \
-            android/gradle/wrapper/gradle-wrapper.properties
-
-          cat android/gradle/wrapper/gradle-wrapper.properties
-
-      - name: Install Android SDK
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
-
-      - name: Get Flutter Dependencies
+      - name: Get Flutter dependencies
         run: flutter pub get
 
       - name: Analyze Flutter
         run: flutter analyze --no-fatal-infos
 
-      - name: Build Release APK
+      - name: Build release APK
         run: flutter build apk --release --no-shrink
 
       - name: Upload APK
@@ -95,3 +53,4 @@ jobs:
         with:
           name: ashti-anhaf-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
