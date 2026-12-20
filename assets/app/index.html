@@ -66,7 +66,11 @@
 </section>
 
 <section id="assistant" class="view">
-<div class="section-card"><h3>🤖 مساعدك الصحي</h3><p class="muted">مساعد بسيط لأفكار العادات الصحية، يعمل دون اتصال بخدمة ذكاء اصطناعي.</p><div class="chatbox" id="chat"><div class="msg bot">أهلاً! اكتب لي سؤالك عن تنظيم الوجبات أو شرب الماء أو الحركة. 🌱</div></div><div class="chatrow"><input id="chatInput" placeholder="اكتب سؤالك هنا..." onkeydown="if(event.key==='Enter')sendChat()"><button class="btn" onclick="sendChat()">إرسال</button></div></div>
+<div class="section-card"><h3>🤖 مساعدك الصحي الذكي</h3><p class="muted">محادثة ذكية للإجابة عن أسئلتك حول التغذية والوزن والرياضة والعادات الصحية. لا تضع بيانات طبية شديدة الحساسية.</p>
+<div class="field"><label for="aiEndpoint">رابط خدمة المساعد الآمنة (Worker URL)</label><input id="aiEndpoint" type="url" placeholder="https://your-worker.workers.dev"><button class="btn secondary small" onclick="saveAIEndpoint()">حفظ رابط الاتصال</button><div class="muted">لن تحتاج إلى وضع مفتاح OpenAI داخل التطبيق. يُحفظ الرابط على جهازك فقط.</div></div>
+<div class="chatbox" id="chat" aria-live="polite"><div class="msg bot">أهلاً بك! أنا مساعدك الصحي الذكي. احفظ رابط الخدمة أولاً، ثم اسألني ما تريد. 🌱</div></div>
+<div class="chatrow"><input id="chatInput" placeholder="اكتب سؤالك هنا..." onkeydown="if(event.key==='Enter')sendChat()"><button class="btn" id="sendChatBtn" onclick="sendChat()">إرسال</button></div>
+<div class="muted" style="margin-top:8px">المساعد للتثقيف الصحي وليس للتشخيص أو الطوارئ. لا توقف دواءً ولا تغيّر جرعته بناءً على المحادثة.</div></div>
 </section>
 
 <section id="settings" class="view">
@@ -166,7 +170,10 @@ window.onHealthConnectResult=function(result){
  status.textContent=result.message+' آخر مزامنة: '+new Date().toLocaleTimeString('ar');
  persist();
 };
-function sendChat(){let input=document.getElementById('chatInput'),q=input.value.trim();if(!q)return;let chat=document.getElementById('chat');let me=document.createElement('div');me.className='msg me';me.textContent=q;chat.appendChild(me);let answer='حاول اختيار وجبة متوازنة، وزِد الحركة تدريجياً، ووزّع شرب الماء على اليوم.';if(/ماء|عطش/.test(q))answer='اشرب الماء على فترات، واحتياجك يزيد مع الحر والتعرق والنشاط.';else if(/جوع|وجبة|أكل|اكل/.test(q))answer='اختر وجبة فيها بروتين وخضار ونشويات بكمية معتدلة. لا تحتاج إلى تجويع نفسك.';else if(/مشي|رياضة|تمرين/.test(q))answer='ابدأ بمشي مريح 10–15 دقيقة، ثم زد المدة تدريجياً.';else if(/وزن|أنحف|نحف/.test(q))answer='النزول التدريجي والثابت أفضل من الحميات القاسية. تابع متوسط الوزن أسبوعياً.';let bot=document.createElement('div');bot.className='msg bot';bot.textContent=answer;chat.appendChild(bot);input.value='';chat.scrollTop=chat.scrollHeight}
+function saveAIEndpoint(){const value=document.getElementById('aiEndpoint').value.trim().replace(/\\/$/,'');if(!/^https:\\/\\//i.test(value)){alert('أدخل رابط HTTPS صحيحاً للخدمة.');return}localStorage.setItem('ashti_ai_endpoint',value);addChatMessage('تم حفظ رابط المساعد. يمكنك الآن بدء المحادثة.','bot')}
+function addChatMessage(text,role){const chat=document.getElementById('chat');const el=document.createElement('div');el.className='msg '+role;el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight}
+(function(){const saved=localStorage.getItem('ashti_ai_endpoint');if(saved&&document.getElementById('aiEndpoint'))document.getElementById('aiEndpoint').value=saved})();
+async function sendChat(){const input=document.getElementById('chatInput'),q=input.value.trim();if(!q)return;const endpoint=(localStorage.getItem('ashti_ai_endpoint')||'').replace(/\\/$/,'');if(!endpoint){addChatMessage('قبل الاستخدام، أدخل رابط خدمة المساعد واحفظه في الحقل أعلاه.','bot');return}addChatMessage(q,'me');input.value='';const btn=document.getElementById('sendChatBtn');btn.disabled=true;btn.textContent='يفكر…';const chat=document.getElementById('chat');const history=Array.from(chat.querySelectorAll('.msg')).slice(-13,-1).map(x=>({role:x.classList.contains('me')?'user':'assistant',content:x.textContent}));try{const response=await fetch(endpoint+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالخدمة ('+response.status+')');if(!data.reply)throw new Error('وصل رد غير مكتمل من الخدمة.');addChatMessage(data.reply,'bot')}catch(error){addChatMessage('لم أتمكن من الوصول للمساعد: '+(error.message||'تحقق من الاتصال ورابط الخدمة.'),'bot')}finally{btn.disabled=false;btn.textContent='إرسال';chat.scrollTop=chat.scrollHeight}}
 render();
 </script>
 </body></html>
