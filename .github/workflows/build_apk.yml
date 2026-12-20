@@ -48,7 +48,7 @@ jobs:
           """
           for line in permissions.strip().splitlines():
               if line.strip() not in s:
-                  s = s.replace("<application", line + "\\n    <application", 1)
+                  s = s.replace("<application", line + "\n    <application", 1)
           queries = """    <queries>
                   <package android:name="com.google.android.apps.healthdata" />
                   <intent>
@@ -57,9 +57,9 @@ jobs:
               </queries>
           """
           if "com.google.android.apps.healthdata" not in s:
-              s = s.replace("<application", queries + "\\n    <application", 1)
-          s = re.sub(r'(<application\\b[^>]*?)>', r'\\1 android:label="اشتي أنحف" android:icon="@mipmap/ic_launcher">', s, count=1)
-          pattern = r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)([\\s\\S]*?)(</activity>)'
+              s = s.replace("<application", queries + "\n    <application", 1)
+          s = re.sub(r'(<application\b[^>]*?)>', r'\1 android:label="اشتي أنحف" android:icon="@mipmap/ic_launcher">', s, count=1)
+          pattern = r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)([\s\S]*?)(</activity>)'
           rationale = """                <intent-filter>
                               <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
                           </intent-filter>
@@ -78,7 +78,7 @@ jobs:
               </activity-alias>
           """
           if "ViewPermissionUsageActivity" not in s:
-              s = s.replace("</application>", alias + "\\n    </application>", 1)
+              s = s.replace("</application>", alias + "\n    </application>", 1)
           manifest.write_text(s)
 
           mains = list(Path("android/app/src/main").rglob("MainActivity.kt"))
@@ -87,9 +87,9 @@ jobs:
               old = path.read_text()
               package = re.search(r"^package .*", old, re.M)
               package_line = package.group(0) if package else ""
-              path.write_text((package_line + "\\n\\n" if package_line else "") +
-                              "import io.flutter.embedding.android.FlutterFragmentActivity\\n\\n" +
-                              "class MainActivity : FlutterFragmentActivity()\\n")
+              path.write_text((package_line + "\n\n" if package_line else "") +
+                              "import io.flutter.embedding.android.FlutterFragmentActivity\n\n" +
+                              "class MainActivity : FlutterFragmentActivity()\n")
           PY
 
       - name: Configure Android build requirements
@@ -125,7 +125,7 @@ jobs:
           if "distributionUrl=" in s and "gradle-8.11.1-" not in s:
               import re
               s = re.sub(r"gradle-[0-9.]+-(all|bin)\\.zip",
-                         r"gradle-8.11.1-\\1.zip", s)
+                         r"gradle-8.11.1-\1.zip", s)
           wrapper.write_text(s)
           PY
 
