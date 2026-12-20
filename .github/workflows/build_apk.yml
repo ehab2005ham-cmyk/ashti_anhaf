@@ -58,7 +58,14 @@ jobs:
           """
           if "com.google.android.apps.healthdata" not in s:
               s = s.replace("<application", queries + "\n    <application", 1)
-          s = re.sub(r'(<application\b[^>]*?)>', r'\1 android:label="اشتي أنحف" android:icon="@mipmap/ic_launcher">', s, count=1)
+          if 'android:label=' in s:
+              s = re.sub(r'android:label="[^"]*"', 'android:label="اشتي أنحف"', s, count=1)
+          else:
+              s = s.replace("<application", '<application android:label="اشتي أنحف"', 1)
+          if 'android:icon=' in s:
+              s = re.sub(r'android:icon="[^"]*"', 'android:icon="@mipmap/ic_launcher"', s, count=1)
+          else:
+              s = s.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
           pattern = r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)([\s\S]*?)(</activity>)'
           rationale = """                <intent-filter>
                               <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
