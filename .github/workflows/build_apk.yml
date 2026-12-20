@@ -34,6 +34,64 @@ jobs:
             flutter create --platforms=android .
           fi
 
+      - name: Configure Arabic branding and Health Connect
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          s = manifest.read_text()
+          permissions = """    <uses-permission android:name="android.permission.health.READ_STEPS" />
+              <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+              <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+          """
+          for line in permissions.strip().splitlines():
+              if line.strip() not in s:
+                  s = s.replace("<application", line + "\\n    <application", 1)
+          queries = """    <queries>
+                  <package android:name="com.google.android.apps.healthdata" />
+                  <intent>
+                      <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                  </intent>
+              </queries>
+          """
+          if "com.google.android.apps.healthdata" not in s:
+              s = s.replace("<application", queries + "\\n    <application", 1)
+          s = re.sub(r'(<application\\b[^>]*?)>', r'\\1 android:label="اشتي أنحف" android:icon="@mipmap/ic_launcher">', s, count=1)
+          pattern = r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)([\\s\\S]*?)(</activity>)'
+          rationale = """                <intent-filter>
+                              <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                          </intent-filter>
+          """
+          if "ACTION_SHOW_PERMISSIONS_RATIONALE" not in s.split("</queries>")[-1]:
+              s = re.sub(pattern, lambda m: m.group(1) + m.group(2) + rationale + m.group(3), s, count=1)
+          alias = """        <activity-alias
+                      android:name="ViewPermissionUsageActivity"
+                      android:exported="true"
+                      android:targetActivity=".MainActivity"
+                      android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                      <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+                  </intent-filter>
+              </activity-alias>
+          """
+          if "ViewPermissionUsageActivity" not in s:
+              s = s.replace("</application>", alias + "\\n    </application>", 1)
+          manifest.write_text(s)
+
+          mains = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+          if mains:
+              path = mains[0]
+              old = path.read_text()
+              package = re.search(r"^package .*", old, re.M)
+              package_line = package.group(0) if package else ""
+              path.write_text((package_line + "\\n\\n" if package_line else "") +
+                              "import io.flutter.embedding.android.FlutterFragmentActivity\\n\\n" +
+                              "class MainActivity : FlutterFragmentActivity()\\n")
+          PY
+
       - name: Configure Android build requirements
         run: |
           python3 - <<'PY'
@@ -78,6 +136,12 @@ jobs:
 
       - name: Get Flutter dependencies
         run: flutter pub get
+
+      - name: Generate app launcher icon
+        run: |
+          pip install cairosvg
+          python3 -c "import cairosvg; cairosvg.svg2png(url='assets/logo.svg', write_to='assets/icon.png', output_width=512, output_height=512)"
+          dart run flutter_launcher_icons
 
       - name: Analyze Flutter
         run: flutter analyze --no-fatal-infos
