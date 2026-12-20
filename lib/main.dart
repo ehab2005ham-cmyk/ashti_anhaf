@@ -66,10 +66,12 @@ class _AppHomeState extends State<AppHome> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
-            if (mounted) setState(() {
-              _loading = true;
-              _error = null;
-            });
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+            }
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
@@ -85,10 +87,12 @@ class _AppHomeState extends State<AppHome> {
         ),
       )
       ..loadFlutterAsset('assets/app/index.html').catchError((Object error) {
-        if (mounted) setState(() {
-          _loading = false;
-          _error = 'تعذر تحميل واجهة التطبيق: $error';
-        });
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _error = 'تعذر تحميل واجهة التطبيق: $error';
+          });
+        }
       });
   }
 
