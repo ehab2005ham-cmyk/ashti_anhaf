@@ -51,6 +51,17 @@
 </section>
 
 <section id="activity" class="view">
+<div class="section-card" style="margin-bottom:14px">
+<div class="row"><h3>💚 ربط الصحة واللياقة</h3><span class="pill">Google Health Connect</span></div>
+<p class="muted">اربط بياناتك الصحية لمزامنة خطوات اليوم وآخر وزن مسجل من التطبيقات والأجهزة التي تسمح بمشاركة بياناتها.</p>
+<div class="formgrid">
+<div class="stat"><small>👟 خطوات اليوم من Health Connect</small><b id="healthSteps">—</b><em>خطوة</em></div>
+<div class="stat"><small>⚖️ آخر وزن متاح</small><b id="healthWeight">—</b><em>كجم</em></div>
+</div>
+<button class="btn" id="healthConnectBtn" onclick="connectHealthConnect()">🔗 ربط / مزامنة البيانات</button>
+<div class="muted" id="healthStatus" aria-live="polite" style="margin-top:10px">لم يتم الربط بعد. ستظهر نافذة الأذونات عند أول محاولة.</div>
+<div class="notice">تُقرأ الخطوات والوزن فقط، ولا تُرسل بياناتك إلى خادم. يمكنك رفض أي صلاحية أو سحبها لاحقاً من Health Connect.</div>
+</div>
 <div class="section-card"><h3>🚶 النشاط والحركة</h3><div class="formgrid"><div class="field"><label>خطوات اليوم</label><input id="stepsInput" type="number" min="0" placeholder="مثلاً 4500"></div><div class="field"><label>وزنك الحالي (كجم)</label><input id="weightInput" type="number" min="25" max="300" step=".1" placeholder="مثلاً 95"></div></div><button class="btn" onclick="saveActivity()">حفظ القياسات</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>🏠 تمرين منزلي بسيط</h3><div id="exerciseList"></div><div class="notice">ابدأ بالتدريج، وتوقف إذا شعرت بألم غير طبيعي أو دوخة أو ضيق نفس.</div><h3 style="margin-top:20px">⏱️ مؤقت المشي</h3><div style="text-align:center;font-size:35px;font-weight:bold;margin:8px" id="timer">00:00</div><div class="row" style="justify-content:center"><button class="btn" onclick="startTimer()">ابدأ</button><button class="btn secondary" onclick="pauseTimer()">إيقاف مؤقت</button><button class="btn secondary" onclick="resetTimer()">إعادة</button></div></div>
 </section>
 
