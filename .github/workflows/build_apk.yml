@@ -34,10 +34,10 @@ jobs:
             flutter create --platforms=android .
           fi
 
-      - name: Install Android SDK packages
+      - name: Verify Android SDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+          echo "ANDROID_HOME=${ANDROID_HOME:-not-set}"
+          flutter doctor -v
 
       - name: Get Flutter dependencies
         run: flutter pub get
