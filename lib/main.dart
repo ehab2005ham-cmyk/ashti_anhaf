@@ -1,9 +1,15 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0xFF0B5D56),
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFFF3F7F5),
+    systemNavigationBarIconBrightness: Brightness.dark,
+  ));
   runApp(const AshtiAnhafApp());
 }
 
@@ -12,187 +18,123 @@ class AshtiAnhafApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const seed = Color(0xFF0B5D56);
     return MaterialApp(
       title: 'اشتي أنحف',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B7968)),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF3F7F5),
       ),
-      home: const Directionality(
-        textDirection: TextDirection.rtl,
-        child: HomePlanScreen(),
-      ),
+      home: const AppHome(),
     );
   }
 }
 
-class HomePlanScreen extends StatefulWidget {
-  const HomePlanScreen({super.key});
+class AppHome extends StatefulWidget {
+  const AppHome({super.key});
 
   @override
-  State<HomePlanScreen> createState() => _HomePlanScreenState();
+  State<AppHome> createState() => _AppHomeState();
 }
 
-class _HomePlanScreenState extends State<HomePlanScreen> {
-  Map<String, dynamic>? _planData;
-  final Set<String> _checkedMeals = {};
-  double? _currentWeight;
+class _AppHomeState extends State<AppHome> {
+  late final WebViewController _controller;
+  bool _loading = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadDefaultPlan();
-  }
-
-  Future<void> _loadDefaultPlan() async {
-    try {
-      final raw = await rootBundle.loadString('assets/default_plan.json');
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      setState(() {
-        _planData = decoded;
-      });
-    } catch (e) {
-      setState(() {
-        _error = 'تعذر تحميل الخطة: $e';
-      });
-    }
-  }
-
-  Future<void> _editWeightDialog() async {
-    final controller = TextEditingController(
-      text: _currentWeight != null ? _currentWeight!.toStringAsFixed(1) : '',
-    );
-    final result = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تحديث الوزن (كجم)'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(hintText: 'مثال: 78.5'),
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFFF3F7F5))
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) setState(() {
+              _loading = true;
+              _error = null;
+            });
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _loading = false);
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == true && mounted) {
+              setState(() {
+                _loading = false;
+                _error = 'تعذر فتح التطبيق. تحقق من ملفات التطبيق ثم أعد المحاولة.';
+              });
+            }
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = double.tryParse(controller.text.replaceAll(',', '.'));
-              Navigator.pop(context, value);
-            },
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
-    if (result != null) {
-      setState(() => _currentWeight = result);
-    }
+      )
+      ..loadFlutterAsset('assets/app/index.html').catchError((Object error) {
+        if (mounted) setState(() {
+          _loading = false;
+          _error = 'تعذر تحميل واجهة التطبيق: $error';
+        });
+      });
   }
 
   @override
   Widget build(BuildContext context) {
-    final day1 = _planData?['day_1'] as Map<String, dynamic>?;
-    final meals = (day1?['meals'] as List<dynamic>?) ?? [];
-    final target = _planData?['target_calories_kcal'] as Map<String, dynamic>?;
-    final minKcal = target?['min'] ?? 1800;
-    final maxKcal = target?['max'] ?? 1900;
-
-    int completedKcal = 0;
-    for (final m in meals) {
-      final meal = m as Map<String, dynamic>;
-      final id = meal['id']?.toString() ?? '';
-      if (_checkedMeals.contains(id)) {
-        completedKcal += (meal['calories'] as num?)?.toInt() ?? 0;
-      }
-    }
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('اشتي أنحف'),
-        actions: [
-          IconButton(
-            onPressed: _editWeightDialog,
-            icon: const Icon(Icons.monitor_weight_outlined),
-            tooltip: 'تحديث الوزن',
-          ),
-        ],
-      ),
-      body: _error != null
-          ? Center(child: Text(_error!))
-          : _planData == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'الهدف اليومي: $minKcal - $maxKcal سعرة',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Text('المحسوب اليوم: $completedKcal سعرة'),
-                            if (_currentWeight != null)
-                              Text('الوزن الحالي: ${_currentWeight!.toStringAsFixed(1)} كجم'),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'ملاحظة: بدون بيض مسلوق • فلافل اختيارية • مناسب للطلاب',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ...meals.map((m) {
-                      final meal = m as Map<String, dynamic>;
-                      final id = meal['id']?.toString() ?? '';
-                      final title = meal['title_ar']?.toString() ?? '';
-                      final kcal = meal['calories']?.toString() ?? '0';
-                      final notes = meal['notes_ar']?.toString() ?? '';
-                      final items = ((meal['items'] as List<dynamic>?) ?? [])
-                          .map((e) => e.toString())
-                          .toList();
-                      final checked = _checkedMeals.contains(id);
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: CheckboxListTile(
-                          value: checked,
-                          onChanged: (val) {
-                            setState(() {
-                              if (val == true) {
-                                _checkedMeals.add(id);
-                              } else {
-                                _checkedMeals.remove(id);
-                              }
-                            });
-                          },
-                          title: Text('$title ($kcal سعرة)'),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (items.isNotEmpty) Text(items.join(' • ')),
-                              if (notes.isNotEmpty)
-                                Text(
-                                  notes,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Stack(
+          children: [
+            WebViewWidget(controller: _controller),
+            if (_loading)
+              const ColoredBox(
+                color: Color(0xFFF3F7F5),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: Color(0xFF0B5D56)),
+                      SizedBox(height: 14),
+                      Text('جاري تجهيز رحلتك الصحية…',
+                          style: TextStyle(color: Color(0xFF31534D))),
+                    ],
+                  ),
                 ),
+              ),
+            if (_error != null)
+              ColoredBox(
+                color: const Color(0xFFF3F7F5),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            size: 44, color: Color(0xFFB44949)),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () {
+                            setState(() {
+                              _error = null;
+                              _loading = true;
+                            });
+                            _controller.loadFlutterAsset('assets/app/index.html');
+                          },
+                          child: const Text('إعادة المحاولة'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
