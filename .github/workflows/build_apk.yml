@@ -34,6 +34,41 @@ jobs:
             flutter create --platforms=android .
           fi
 
+      - name: Configure Android build requirements
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle.kts")
+          s = settings.read_text()
+          s = s.replace('version "8.7.3"', 'version "8.9.1"')
+          settings.write_text(s)
+
+          app = Path("android/app/build.gradle.kts")
+          s = app.read_text()
+          s = s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
+          s = s.replace('ndkVersion = flutter.ndkVersion', 'ndkVersion = "27.0.12077973"')
+          s = s.replace(
+              'compileOptions {',
+              'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
+          )
+          if 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' not in s:
+              s += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+          app.write_text(s)
+
+          wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          s = wrapper.read_text().replace(
+              "gradle-8.10.2-", "gradle-8.11.1-"
+          ).replace(
+              "gradle-8.9-", "gradle-8.11.1-"
+          )
+          if "distributionUrl=" in s and "gradle-8.11.1-" not in s:
+              import re
+              s = re.sub(r"gradle-[0-9.]+-(all|bin)\\.zip",
+                         r"gradle-8.11.1-\\1.zip", s)
+          wrapper.write_text(s)
+          PY
+
       - name: Verify Android SDK
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME:-not-set}"
