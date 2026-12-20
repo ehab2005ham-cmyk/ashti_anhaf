@@ -23,7 +23,18 @@ jobs:
           if [ ! -d android ]; then
             flutter create --platforms=android .
           fi
-      - name: Install Android SDK/NDK components
+      - name: Upgrade AGP and Gradle wrapper
+        run: |
+          if [ -f android/settings.gradle.kts ]; then
+            sed -i 's/com.android.application" version "[^"]*"/com.android.application" version "8.9.1"/g' android/settings.gradle.kts
+          fi
+          if [ -f android/settings.gradle ]; then
+            sed -i "s/com.android.application' version '[^']*'/com.android.application' version '8.9.1'/g" android/settings.gradle
+          fi
+          if [ -f android/gradle/wrapper/gradle-wrapper.properties ]; then
+            sed -i 's/gradle-[0-9.]*-/gradle-8.11.1-/g' android/gradle/wrapper/gradle-wrapper.properties
+          fi
+      - name: Install Android SDK components
         run: |
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" || true
