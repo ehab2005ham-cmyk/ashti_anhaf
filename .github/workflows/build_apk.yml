@@ -47,6 +47,8 @@ jobs:
           app = Path("android/app/build.gradle.kts")
           s = app.read_text()
           s = s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
+          s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 26')
+          s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 26')
           s = s.replace('ndkVersion = flutter.ndkVersion', 'ndkVersion = "27.0.12077973"')
           s = s.replace(
               'compileOptions {',
