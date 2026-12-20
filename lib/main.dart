@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:health/health.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
@@ -100,6 +101,14 @@ class _AppHomeState extends State<AppHome> {
   Future<void> _syncHealthData() async {
     try {
       await _health.configure();
+      final activityPermission = await Permission.activityRecognition.request();
+      if (!activityPermission.isGranted) {
+        await _sendHealthResult({
+          'ok': false,
+          'message': 'يلزم السماح بصلاحية النشاط البدني لقراءة الخطوات.',
+        });
+        return;
+      }
       const types = [HealthDataType.STEPS, HealthDataType.WEIGHT];
       const permissions = [HealthDataAccess.READ, HealthDataAccess.READ];
       final granted = await _health.requestAuthorization(
