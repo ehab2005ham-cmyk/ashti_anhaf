@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand"><div class="logo">🌿</div><div><h1>اشتي أنحف</h1><div class="sub">خطوة صغيرة… فرق كبير</div></div></div><button class="iconbtn" id="themeBtn" title="تغيير المظهر">🌙</button></header>
+<header class="top"><div class="brand"><div class="logo" aria-label="شعار اشتي أنحف"><svg viewBox="0 0 64 64" role="img" aria-hidden="true"><path d="M32 7c-8 11-20 15-20 30a20 20 0 0 0 40 0C52 22 40 18 32 7Z" fill="#fff" opacity=".96"/><path d="M32 48c-1-13 5-22 14-28M31 43c-6-7-11-10-17-11" fill="none" stroke="#0B5D56" stroke-width="4" stroke-linecap="round"/><path d="M38 16c8-5 14-3 17-2-1 8-6 13-15 13" fill="#E2B857"/></svg></div><div><h1>اشتي أنحف</h1><div class="sub">خطوة صغيرة… فرق كبير</div></div></div><button class="iconbtn" id="themeBtn" title="تغيير المظهر">🌙</button></header>
 <section class="hero"><h2 id="greeting">أهلاً بك 👋</h2><p>ابدأ يومك بخطوة نحو نسخة أكثر صحة ونشاطاً.</p><p style="margin-top:9px">هدفنا اليوم: <strong>الاستمرار، وليس الكمال.</strong></p></section>
 
 <section id="home" class="view active">
@@ -126,6 +126,35 @@ document.getElementById('themeBtn').onclick=()=>{state.theme=state.theme==='dark
 function exportData(){let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ashti-anhaf-backup.json';a.click();URL.revokeObjectURL(a.href)}
 function resetData(){if(confirm('هل أنت متأكد من مسح جميع بياناتك المحفوظة؟')){localStorage.removeItem('ashti_anhaf_html');state=JSON.parse(JSON.stringify(defaultState));persist()}}
 let seconds=0,interval=null;function updateTimer(){document.getElementById('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}function startTimer(){if(!interval)interval=setInterval(()=>{seconds++;updateTimer()},1000)}function pauseTimer(){clearInterval(interval);interval=null}function resetTimer(){pauseTimer();seconds=0;updateTimer()}
+function connectHealthConnect(){
+ const status=document.getElementById('healthStatus');
+ const button=document.getElementById('healthConnectBtn');
+ status.textContent='جارٍ فتح صلاحيات Google Health Connect…';
+ button.disabled=true;
+ if(window.HealthConnect&&window.HealthConnect.postMessage){window.HealthConnect.postMessage('sync')}
+ else{status.textContent='هذه الميزة تحتاج إلى إصدار التطبيق المثبّت على الهاتف.';button.disabled=false}
+}
+window.onHealthConnectResult=function(result){
+ const status=document.getElementById('healthStatus');
+ const button=document.getElementById('healthConnectBtn');
+ button.disabled=false;
+ if(!result||!result.ok){status.textContent=(result&&result.message)||'لم تكتمل المزامنة.';return}
+ const steps=Number(result.steps)||0;
+ document.getElementById('healthSteps').textContent=steps.toLocaleString('ar');
+ state.day.steps=steps;
+ document.getElementById('stepsInput').value=steps;
+ if(result.weight!==null&&result.weight!==undefined){
+  const weight=Number(result.weight);
+  if(Number.isFinite(weight)&&weight>0){
+   state.profile.weight=weight;
+   state.weights.push({date:today(),weight});
+   document.getElementById('healthWeight').textContent=weight.toFixed(1);
+   document.getElementById('weightInput').value=weight;
+  }
+ }
+ status.textContent=result.message+' آخر مزامنة: '+new Date().toLocaleTimeString('ar');
+ persist();
+};
 function sendChat(){let input=document.getElementById('chatInput'),q=input.value.trim();if(!q)return;let chat=document.getElementById('chat');let me=document.createElement('div');me.className='msg me';me.textContent=q;chat.appendChild(me);let answer='حاول اختيار وجبة متوازنة، وزِد الحركة تدريجياً، ووزّع شرب الماء على اليوم.';if(/ماء|عطش/.test(q))answer='اشرب الماء على فترات، واحتياجك يزيد مع الحر والتعرق والنشاط.';else if(/جوع|وجبة|أكل|اكل/.test(q))answer='اختر وجبة فيها بروتين وخضار ونشويات بكمية معتدلة. لا تحتاج إلى تجويع نفسك.';else if(/مشي|رياضة|تمرين/.test(q))answer='ابدأ بمشي مريح 10–15 دقيقة، ثم زد المدة تدريجياً.';else if(/وزن|أنحف|نحف/.test(q))answer='النزول التدريجي والثابت أفضل من الحميات القاسية. تابع متوسط الوزن أسبوعياً.';let bot=document.createElement('div');bot.className='msg bot';bot.textContent=answer;chat.appendChild(bot);input.value='';chat.scrollTop=chat.scrollHeight}
 render();
 </script>
