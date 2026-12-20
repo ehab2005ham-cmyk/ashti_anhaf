@@ -136,7 +136,7 @@ class _AppHomeState extends State<AppHome> {
       if (weightPoints.isNotEmpty) {
         final value = weightPoints.first.value;
         if (value is NumericHealthValue) {
-          latestWeight = value.numeric.toDouble();
+          latestWeight = value.numericValue.toDouble();
         }
       }
 
